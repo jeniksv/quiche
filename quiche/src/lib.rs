@@ -6572,6 +6572,8 @@ impl<F: BufFactory> Connection<F> {
     ///
     /// The application will need to read all of the pending data on the stream,
     /// and new data has to be received before the stream is reported again.
+    /// A new peer reset also re-arms a stream unless its receive side was shut
+    /// down. After FIN has been read, [`stream_recv()`] still returns [`Done`].
     ///
     /// This is unlike the [`readable()`] method, that returns the same list of
     /// readable streams when called multiple times in succession.
@@ -8701,7 +8703,6 @@ impl<F: BufFactory> Connection<F> {
                     Err(e) => return Err(e),
                 };
 
-                let was_readable = stream.is_readable();
                 let priority_key = Arc::clone(&stream.priority_key);
 
                 let was_reset = stream.recv.is_reset();
@@ -8720,7 +8721,7 @@ impl<F: BufFactory> Connection<F> {
                 let state = stream.state();
                 let local = stream.local;
 
-                if !was_readable && stream.is_readable() {
+                if !was_reset && !stream.recv.is_draining() {
                     self.streams.insert_readable(&priority_key);
                 }
 

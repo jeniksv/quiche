@@ -695,7 +695,14 @@ impl<F: BufFactory> StreamMap<F> {
     /// Creates an iterator over streams that have outstanding data to read.
     pub fn readable(&self) -> StreamIter {
         StreamIter {
-            streams: self.readable.iter().map(|s| s.id).collect(),
+            streams: self
+                .readable
+                .iter()
+                .filter_map(|key| {
+                    let stream = self.get(key.id)?;
+                    stream.is_readable().then_some(key.id)
+                })
+                .collect(),
             index: 0,
         }
     }
